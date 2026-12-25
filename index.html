@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Сніжисько. Операція «Зимове диво»</title>
+    <style>
+        :root {
+            --c-white: #ffffff;
+            --c-ice: #e0f7fa;
+            --c-blue-light: #b3e5fc;
+            --c-blue-main: #0288d1;
+            --c-blue-dark: #01579b;
+            --c-lavender: #d1c4e9;
+            --c-gold: #ffd700;
+            --c-text: #1a237e;
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+        
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #1a237e;
+            font-family: var(--font-main);
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* --- Game Container (16:9 Aspect Ratio) --- */
+        #game-container {
+            position: relative;
+            width: min(100vw, 177.7778vh, 1280px); max-width: 1280px;
+            aspect-ratio: 16/9;
+            background-color: var(--c-blue-dark);
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            border-radius: 12px;
+        }
+
+        /* --- Layers --- */
+        .layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .interactive { pointer-events: auto; }
+
+        /* --- Background --- */
+        #bg-layer { z-index: 0; }
+        #bg-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        /* --- UI Elements --- */
+        .panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border: 2px solid var(--c-white);
+        }
+
+        button {
+            font-family: var(--font-main);
+            font-weight: bold; cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            border: none; outline: none;
+        }
+        button:active { transform: scale(0.95); }
+        button:hover { filter: brightness(1.1); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--c-blue-main), var(--c-blue-dark));
+            color: white; padding: 12px 32px; font-size: 1.2rem;
+            border-radius: 50px; box-shadow: 0 4px 10px rgba(2, 136, 209, 0.4);
+        }
+        .btn-secondary {
+            background: white; color: var(--c-blue-dark);
+            padding: 10px 24px; font-size: 1rem; border-radius: 50px;
+            border: 2px solid var(--c-blue-light);
+        }
+
+        /* --- Screens --- */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100; background: rgba(26, 35, 126, 0.6);
+            backdrop-filter: blur(5px);
+            opacity: 0; visibility: hidden; transition: opacity 0.5s;
+        }
+        .screen.active { opacity: 1; visibility: visible; }
+
+        /* Start Screen */
+        #start-screen h1 {
+            font-size: 3.5rem; color: var(--c-white); text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            margin-bottom: 20px; text-align: center; line-height: 1.2;
+        }
+        .speech-bubble {
+            background: white; padding: 20px 30px; border-radius: 30px;
+            position: relative; max-width: 600px; text-align: center;
+            font-size: 1.3rem; color: var(--c-text); margin-bottom: 40px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+        .speech-bubble::after {
+            content: ''; position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
+            border-width: 15px 15px 0; border-style: solid; border-color: white transparent transparent;
+        }
+        .controls-row { display: flex; gap: 15px; align-items: center; margin-top: 20px; }
+        .icon-btn {
+            width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.2);
+            display: flex; justify-content: center; align-items: center; font-size: 1.5rem;
+            border: 2px solid white; color: white;
+        }
+
+        /* --- Gameplay Area --- */
+        #gameplay-area { display: none; width: 100%; height: 100%; position: relative; z-index: 10; }
+        
+        /* Left Zone: Character */
+        .left-zone {
+            position: absolute; left: 0; bottom: 0; width: 35%; height: 85%;
+            display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+        }
+        
+        #character-wrapper {
+            position: relative; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: flex-end;
+            transition: transform 0.5s ease;
+        }
+        
+        #snizhysko-img {
+            height: 90%; width: auto; object-fit: contain;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3));
+            transition: filter 0.3s, transform 0.3s;
+        }
+
+        /* Magic Aura Effects */
+        .magic-aura {
+            position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%);
+            width: 120%; height: 120%; pointer-events: none; z-index: -1;
+            opacity: 0; transition: opacity 1s;
+            background: radial-gradient(circle, rgba(179, 229, 252, 0.4) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+        .sparkle {
+            position: absolute; width: 6px; height: 6px; background: var(--c-gold);
+            border-radius: 50%; box-shadow: 0 0 8px var(--c-gold);
+            animation: floatUp 2s infinite linear; opacity: 0;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.2); opacity: 0; }
+        }
+
+        /* Character Speech Bubble in Game */
+        #char-speech {
+            position: absolute; top: 10%; right: -20%; width: 220px;
+            padding: 15px; font-size: 1rem; text-align: center;
+            opacity: 0; transform: translateY(10px); transition: all 0.3s;
+            z-index: 20;
+        }
+        #char-speech.visible { opacity: 1; transform: translateY(0); }
+        #char-speech::before {
+            content: ''; position: absolute; bottom: -10px; left: 20px;
+            border-width: 10px 10px 0; border-style: solid; border-color: rgba(255,255,255,0.9) transparent transparent;
+        }
+
+        /* Right Zone: Gameplay */
+        .right-zone {
+            position: absolute; right: 0; top: 0; width: 65%; height: 100%;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            width: 100%; padding: 20px; display: flex; justify-content: space-between; align-items: flex-start;
+        }
+        .math-display {
+            font-size: 4rem; font-weight: 800; color: var(--c-white);
+            text-shadow: 0 4px 15px rgba(0,0,0,0.4); letter-spacing: 2px;
+            margin-top: 20px;
+        }
+        .mini-controls { display: flex; gap: 10px; }
+
+        /* Snowflake Lanes */
+        .lanes-container {
+            flex-grow: 1; width: 100%; position: relative;
+            display: flex; justify-content: space-around; align-items: flex-start;
+            padding-top: 40px; overflow: hidden;
+        }
+        .lane { width: 30%; height: 100%; position: relative; }
+
+        /* Falling Snowflake */
+        .falling-snowflake {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            width: 140px; height: 140px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            transition: transform 0.1s;
+            will-change: top;
+        }
+        .falling-snowflake img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+        .falling-snowflake span {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 2.8rem; font-weight: 900; color: var(--c-blue-dark);
+            text-shadow: 0 2px 4px rgba(255,255,255,0.8); pointer-events: none;
+        }
+        .falling-snowflake:active { transform: translateX(-50%) scale(0.9); }
+        
+        /* Animations for feedback */
+        @keyframes shake {
+            0%, 100% { transform: translateX(-50%) rotate(0deg); }
+            25% { transform: translateX(-55%) rotate(-5deg); }
+            75% { transform: translateX(-45%) rotate(5deg); }
+        }
+        .shake { animation: shake 0.4s ease-in-out; }
+        
+        @keyframes glowPulse {
+            0% { filter: drop-shadow(0 0 5px var(--c-gold)); transform: translateX(-50%) scale(1); }
+            50% { filter: drop-shadow(0 0 25px var(--c-gold)); transform: translateX(-50%) scale(1.1); }
+            100% { filter: drop-shadow(0 0 5px var(--c-gold)); transform: translateX(-50%) scale(1); }
+        }
+        .glow { animation: glowPulse 0.8s infinite; z-index: 50; }
+
+        /* Magiometer */
+        .magiometer-area {
+            width: 100%; padding: 20px 40px; display: flex; flex-direction: column; align-items: center;
+            background: linear-gradient(to top, rgba(255,255,255,0.9), transparent);
+        }
+        .magiometer-row { display: flex; gap: 12px; margin-bottom: 10px; }
+        .magio-flake {
+            width: 45px; height: 45px; opacity: 0.3; filter: grayscale(100%) brightness(1.5);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .magio-flake.active {
+            opacity: 1; filter: grayscale(0%) drop-shadow(0 0 8px var(--c-blue-light));
+            transform: scale(1.1);
+        }
+        .counter-text {
+            font-size: 1.2rem; font-weight: bold; color: var(--c-blue-dark);
+            background: rgba(255,255,255,0.6); padding: 5px 15px; border-radius: 20px;
+        }
+
+        /* Flying Animation Class */
+        .flying-snowflake {
+            position: fixed; z-index: 1000; width: 80px; height: 80px;
+            pointer-events: none; transition: all 1s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .flying-snowflake span { display: none; } /* Hide number during flight */
+
+        /* --- Final Screen --- */
+        #final-screen h2 { font-size: 3rem; color: var(--c-gold); text-shadow: 0 0 20px rgba(255,215,0,0.5); margin-bottom: 10px; }
+        .reward-badge {
+            background: linear-gradient(135deg, #fff, #e0f7fa); padding: 20px 40px;
+            border-radius: 20px; border: 3px solid var(--c-gold);
+            text-align: center; margin: 20px 0; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .reward-title { font-size: 1.5rem; color: var(--c-blue-dark); font-weight: bold; margin-bottom: 5px; }
+        .reward-sub { font-size: 1.1rem; color: #555; }
+
+        /* --- Canvas for Particles --- */
+        #particle-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            #game-container { border-radius: 0; }
+            .math-display { font-size: 2.5rem; }
+            .falling-snowflake { width: 100px; height: 100px; }
+            .falling-snowflake span { font-size: 2rem; }
+            .magio-flake { width: 30px; height: 30px; }
+            #char-speech { width: 160px; font-size: 0.9rem; right: -10%; }
+            .left-zone { width: 40%; }
+            .right-zone { width: 60%; }
+        }
+    
+#game-container { container-type: inline-size; }
+#gameplay-area > .top-bar { position:absolute; top:0; right:0; width:auto; z-index:60; padding:8px; }
+#gameplay-area > .top-bar > div:first-child { display:none; }
+.math-display { font-size: 5cqw; margin-top: 5cqw; flex-shrink:0; }
+.lanes-container { min-height:0; padding-top:0; flex:1 1 0; }
+.falling-snowflake { width:11cqw; height:11cqw; }
+.falling-snowflake span { font-size:3.5cqw; }
+.magiometer-area { padding:1cqw; flex-shrink:0; }
+.magiometer-row { gap:.65cqw; margin-bottom:.5cqw; }
+.magio-flake { width:4.5cqw; height:4.5cqw; }
+.counter-text { font-size:1.6cqw; }
+#snizhysko-img { max-width:100%; object-fit:contain; }
+#char-speech { right:0; width:85%; font-size:1.5cqw; }
+.flying-snowflake img { width:100%; height:100%; object-fit:contain; }
+
+/* Final screen: scale every element to the actual 16:9 field. */
+#final-screen { display:grid; grid-template-rows: minmax(0,1fr) auto auto auto auto; justify-items:center; align-items:center; align-content:stretch; gap:1.1cqw; padding:2cqw 3cqw; }
+#final-screen > div:first-child { width:100% !important; height:100% !important; min-height:0; margin:0 !important; }
+#final-screen > div:first-child img { display:block; max-height:100%; object-fit:contain; }
+#final-screen h2 { font-size:4cqw; line-height:1.1; margin:0; text-align:center; }
+#final-screen .speech-bubble { width:65%; max-width:none; font-size:1.8cqw; line-height:1.35; padding:1cqw 2cqw; margin:0 !important; border-radius:1.8cqw; }
+#final-screen .speech-bubble::after { bottom:-.8cqw; border-width:.8cqw .8cqw 0; }
+#final-screen .reward-badge { margin:0; padding:.9cqw 2.5cqw; border-radius:1.5cqw; }
+#final-screen .reward-title { font-size:2.2cqw; margin-bottom:.3cqw; }
+#final-screen .reward-sub { font-size:1.6cqw; }
+#final-screen .controls-row { margin:0; gap:1.2cqw; }
+#final-screen .controls-row button { font-size:1.8cqw; padding:.85cqw 2.3cqw; white-space:nowrap; }
+
+
+/* Shared three-level layout — sizes are relative to the 16:9 game field. */
+[hidden]{display:none!important}
+#game-container {width:min(100vw,177.7778vh,1600px);max-width:1600px;container-type:inline-size;isolation:isolate}
+#bg-layer{background:linear-gradient(#658db8,#e9f5ff)}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd15c;outline-offset:3px}
+button:disabled{cursor:default;filter:none;opacity:.64}
+.btn-primary,.btn-secondary{font-size:1.65cqw;padding:1cqw 2.1cqw;line-height:1.25}
+.icon-btn{width:3.7cqw;height:3.7cqw;font-size:1.8cqw;min-width:0;min-height:0;border-width:1.5px;background:rgba(18,51,98,.68)}
+.screen{transition:none}
+#start-screen{display:grid;grid-template-columns:33% 67%;padding:3cqw 3.5cqw;gap:0;background:linear-gradient(100deg,rgba(17,48,95,.45),rgba(17,48,95,.77));backdrop-filter:none}
+.menu-hero{display:flex;align-items:center;justify-content:center;flex-direction:column;height:100%;min-height:0;padding:1cqw}
+.menu-hero img{width:100%;height:68%;object-fit:contain;filter:drop-shadow(0 10px 16px #1a377e77)}
+.menu-hero .speech-bubble{width:100%;font-size:1.55cqw;line-height:1.33;padding:1.1cqw;margin:0;border-radius:1.5cqw}
+.menu-hero .speech-bubble::after{display:none}
+.menu-main{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.5cqw;padding-left:2cqw}
+#start-screen h1{font-size:4.2cqw;line-height:1.08;margin:0;color:white;text-align:left}
+.menu-caption{font-size:1.65cqw;color:#edf6ff;margin:0;line-height:1.35}
+.level-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1cqw}
+.level-card{position:relative;display:flex;flex-direction:column;align-items:center;background:#f3faffee;border:1.5px solid white;border-radius:1.4cqw;padding:.8cqw;min-height:17cqw;color:#174b80;font-size:1.45cqw;gap:.6cqw;line-height:1.15}
+.level-card img{width:100%;height:8.8cqw;object-fit:contain;pointer-events:none}
+.level-card strong{font-size:1.6cqw}
+.level-card small{font-size:1.1cqw;font-weight:600}
+.level-card:disabled{opacity:.75;background:#d8e3f1}
+.menu-main .controls-row{margin:0;gap:.7cqw;flex-wrap:wrap}
+#gameplay-area > .top-bar{top:0;left:0;right:0;display:flex;justify-content:space-between;width:100%;padding:.8cqw 1.2cqw;align-items:center;pointer-events:none}
+#gameplay-area > .top-bar > div:first-child{display:block}
+.level-chip{color:#fff;font-size:1.4cqw;font-weight:800;background:#194b80c7;border-radius:1cqw;padding:.55cqw 1.2cqw}
+.mini-controls{gap:.65cqw;pointer-events:auto}
+.left-zone{width:35%;height:85%;bottom:0;pointer-events:none}
+.right-zone{width:65%;height:100%;padding-top:4.6cqw}
+#character-wrapper{isolation:isolate}
+#snizhysko-img{width:100%;height:92%;object-position:center bottom;object-fit:contain}
+#snizhysko-img.bounce,#catch-character.bounce{animation:happyJump .45s ease}
+@keyframes happyJump{0%,100%{transform:translateY(0)}48%{transform:translateY(-1.6cqw)}}
+#char-speech{top:0;right:4%;width:92%;font-size:1.6cqw;line-height:1.3;padding:1cqw;border-radius:1.3cqw;min-height:0;pointer-events:none}
+.math-display{font-size:5.3cqw;line-height:1.15;letter-spacing:0;margin:.7cqw 0 .7cqw;padding:.2cqw .8cqw;background:#173e6fa6;border-radius:1.3cqw;white-space:nowrap;flex-shrink:0;text-align:center}
+.lanes-container{width:100%;min-height:0;flex:1 1 0;align-items:stretch;overflow:hidden}
+.lane{height:100%;width:32%;position:relative}
+.falling-snowflake{border:none;background:none;padding:0;touch-action:manipulation;z-index:4;transition:none;position:absolute}
+.falling-snowflake img{display:block}
+.falling-snowflake span{font-size:3.6cqw;color:#103a6b;text-shadow:0 1px 5px white,0 0 3px white}
+.falling-snowflake:disabled{opacity:1}
+.magiometer-area{padding:.8cqw 1cqw 1.1cqw;gap:.15cqw}
+.magiometer-row{gap:.6cqw}
+.magio-flake{width:4.5cqw;height:4.5cqw;object-fit:contain}
+.counter-text{font-size:1.6cqw;padding:.45cqw 1.15cqw;line-height:1.2}
+#gameplay-area[data-level="2"] .left-zone{width:25%;height:68%}
+#gameplay-area[data-level="2"] .right-zone{width:46%}
+#gameplay-area[data-level="2"] .math-display{font-size:3.35cqw}
+#gameplay-area[data-level="2"] .falling-snowflake{width:10.7cqw;height:10.7cqw}
+#gameplay-area[data-level="2"] .falling-snowflake span{font-size:3.2cqw}
+#gameplay-area[data-level="2"] .magio-flake{width:3.3cqw;height:3.3cqw}
+#gameplay-area[data-level="2"] .magiometer-row{gap:.65cqw}
+#palace-zone{position:absolute;left:24%;bottom:4%;width:31%;height:69%;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;z-index:2}
+#palace-stage{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 1.5cqw #9ee9ff88)}
+#palace-stage.appear{animation:palaceGlow .65s ease}
+@keyframes palaceGlow{0%{filter:brightness(1.55) drop-shadow(0 0 2cqw #fff)}100%{filter:drop-shadow(0 0 1.5cqw #9ee9ff88)}}
+#catch-layout{position:absolute;inset:5.2cqw 0 0;display:grid;grid-template-columns:39% 61%;min-height:0}
+.tree-side{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 .75cqw 1.5cqw;min-height:0}
+.tree-scene{position:relative;isolation:isolate;flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+.tree-anchor{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
+.tree-base{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
+.tree-placement{position:absolute;pointer-events:none}
+.ornament{position:absolute;transform:translate(-50%,-50%);height:auto;object-fit:contain;filter:drop-shadow(0 0 .3cqw #ffeb8b88);pointer-events:none}
+.ornament[data-ornament="9"]{animation:twinkle 2s ease-in-out infinite}
+@keyframes twinkle{50%{filter:brightness(1.25) drop-shadow(0 0 .7cqw gold)}}
+.tree-side .counter-text{white-space:nowrap}
+.catch-side{min-height:0;display:flex;flex-direction:column;align-items:stretch;padding:0 2.2cqw 1cqw .5cqw;gap:.6cqw}
+.catch-instruction{margin:0;text-align:center;color:#fff;font-size:1.65cqw;font-weight:800;background:#174677b5;border-radius:1cqw;padding:.65cqw}
+#catch-field{position:relative;overflow:hidden;flex:1;min-height:0;background:linear-gradient(90deg,#0c447011,transparent,#0c447011);border:1px solid #d9efff55;border-radius:1.5cqw;touch-action:none;cursor:ew-resize}
+#catch-field::after{content:"";position:absolute;bottom:0;left:0;right:0;height:14%;background:linear-gradient(transparent,#ccedff44);pointer-events:none}
+#catch-character{position:absolute;bottom:0;left:0;width:23%;height:43%;object-fit:contain;object-position:center bottom;z-index:3;pointer-events:none}
+.catch-flake{position:absolute;top:0;left:0;width:6.6cqw;height:6.6cqw;object-fit:contain;filter:drop-shadow(0 0 .8cqw #d4faff);pointer-events:none;z-index:2}
+#catch-controls{display:flex;align-items:center;justify-content:center;gap:1.5cqw}
+.arrow-btn{background:#f0f9ffea;color:#164b7e;border-radius:1cqw;width:8cqw;height:4.3cqw;font-size:2.7cqw;touch-action:none}
+#catch-controls span{font-size:1.35cqw;font-weight:700;color:white}
+.overlay{position:absolute;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:#102c58a6;backdrop-filter:blur(3px)}
+.dialog{max-width:74%;width:55%;padding:2.3cqw;border-radius:2cqw;text-align:center;background:#f5fbff;color:#174475;box-shadow:0 1cqw 5cqw #0d234f88;border:2px solid #b9e6ff}
+.dialog h2{font-size:3cqw;line-height:1.15;margin:0 0 1.2cqw}
+.dialog p{font-size:1.7cqw;line-height:1.35;margin:.7cqw 0 1.2cqw}
+.dialog .controls-row{justify-content:center;margin:.8cqw 0 0}
+#question-overlay{z-index:140}
+#question-overlay .dialog{width:49%;max-width:60%;display:flex;flex-direction:column;gap:.75cqw;align-items:center;padding:1.7cqw 2cqw}
+#question-overlay h2{margin:0;font-size:2cqw}
+#question-math{font-weight:900;font-size:4.1cqw;line-height:1.15;color:#103a73}
+#answer-form{display:flex;gap:.7cqw;justify-content:center;width:100%}
+#answer-input{font:800 3cqw var(--font-main);width:40%;min-width:0;text-align:center;border:2px solid #91c3e2;border-radius:1cqw;color:#103a73;background:white;user-select:text;-webkit-user-select:text;padding:.6cqw}
+#question-feedback{min-height:2.2cqw;margin:0;font-size:1.65cqw;color:#194d82;font-weight:700}
+#question-avatar{width:8cqw;height:8cqw;object-fit:contain}
+#final-screen{padding:1.8cqw 3cqw;gap:.8cqw;grid-template-rows:minmax(0,1fr) auto auto auto auto;background:#183e72a8;backdrop-filter:none}
+#final-screen .final-art{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:end;min-height:0;gap:1.5cqw}
+.final-art>img{height:100%;max-width:44%;min-width:0;object-fit:contain;filter:drop-shadow(0 0 1.5cqw #ffd78188)}
+.final-art .final-tree{position:relative;height:100%;width:30%;min-width:0}
+#final-screen h2{font-size:3.5cqw;line-height:1.1;margin:0;text-shadow:0 0 1.3cqw #9b720f}
+#final-screen .speech-bubble{width:80%;font-size:1.6cqw;padding:.8cqw 1.5cqw;line-height:1.25}
+#final-screen .speech-bubble::after{display:none}
+#final-screen .reward-badge{padding:.6cqw 2cqw;margin:0}
+#final-screen .reward-title{font-size:1.95cqw}
+#final-screen .reward-sub{font-size:1.45cqw;color:#26577e}
+#final-screen .controls-row{gap:.8cqw;margin:0;flex-wrap:nowrap}
+#final-screen .controls-row button{padding:.8cqw 1.45cqw;font-size:1.55cqw}
+#final-screen .final-art img[hidden]{display:none}
+.fly-art{position:absolute;z-index:130;pointer-events:none;object-fit:contain;filter:drop-shadow(0 0 1cqw #ffe08a)}
+.game-paused *{animation-play-state:paused!important}
+#pause-overlay{z-index:170}
+#help-overlay{z-index:180}
+#missing-assets{z-index:190}
+#asset-list{font-size:1.2cqw;max-height:16cqw;overflow:auto;white-space:pre-wrap;text-align:left}
+#help-overlay .dialog{text-align:left;width:73%}
+#help-overlay h2{text-align:center}
+#help-overlay .dialog p{font-size:1.7cqw;margin:.6cqw 0}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div class="layer" id="bg-layer"><img id="bg-img" src="images/background.png" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'"></div>
+  <canvas id="particle-canvas" aria-hidden="true"></canvas>
+  <div id="start-screen" class="screen active interactive">
+    <div class="menu-hero">
+      <img src="images/snizhysko_sad.png" alt="Сніжисько">
+      <div class="speech-bubble">Привіт, друже! Допоможи мені повернути зимові дива!</div>
+    </div>
+    <div class="menu-main">
+      <h1>Сніжисько.<br>Операція «Зимове диво»</h1>
+      <p class="menu-caption">Три зимові випробування. Збери магію, відбудуй палац і прикрась ялинку!</p>
+      <div class="level-cards">
+        <button class="level-card" data-start-level="1"><img src="images/snowflake.png" alt=""><strong>Поверни магію</strong><small></small></button>
+        <button class="level-card" data-start-level="2"><img src="images/palace_10.png" alt=""><strong>Крижаний палац</strong><small></small></button>
+        <button class="level-card" data-start-level="3"><img src="images/tree.png" alt=""><strong>Злови зимове диво</strong><small></small></button>
+      </div>
+      <div class="controls-row">
+        <button class="btn-primary" id="begin">Розпочати пригоду</button>
+        <button class="btn-secondary" id="help">Як грати?</button>
+        <button class="icon-btn sound" aria-label="Вимкнути звук">🔊</button>
+      </div>
+    </div>
+  </div>
+  <div id="gameplay-area" data-level="1">
+    <div class="top-bar interactive">
+      <div class="level-chip" id="level-label"></div>
+      <div class="mini-controls">
+        <button class="icon-btn sound" aria-label="Вимкнути звук">🔊</button>
+        <button class="icon-btn" id="pause" aria-label="Пауза">⏸</button>
+        <button class="icon-btn" id="home" aria-label="На головну">⌂</button>
+      </div>
+    </div>
+    <div class="left-zone" id="left-zone">
+      <div id="character-wrapper">
+        <div class="magic-aura" id="magic-aura"></div><div id="sparkles-container"></div>
+        <img id="snizhysko-img" src="images/snizhysko_idle.png" alt="Сніжисько">
+        <div class="panel" id="char-speech" aria-live="polite"></div>
+      </div>
+    </div>
+    <div id="palace-zone" hidden><img id="palace-stage" hidden alt="Крижаний палац"></div>
+    <div class="right-zone" id="choice-zone">
+      <div class="math-display" id="math-problem"></div>
+      <div class="lanes-container" id="lanes-area"><div class="lane" id="lane-0"></div><div class="lane" id="lane-1"></div><div class="lane" id="lane-2"></div></div>
+      <div class="magiometer-area"><div class="magiometer-row" id="magiometer"></div><div class="counter-text" id="score-counter"></div></div>
+    </div>
+    <div id="catch-layout" hidden>
+      <div class="tree-side">
+        <div class="tree-scene" id="play-tree"></div>
+        <div class="counter-text" id="tree-counter">Зібрано прикрас: 0 із 10</div>
+      </div>
+      <div class="catch-side">
+        <p class="catch-instruction" id="catch-message">Рухай Сніжиська та лови чарівні сніжинки!</p>
+        <div id="catch-field"><img id="catch-character" src="images/snizhysko_idle.png" alt="Сніжисько"></div>
+        <div id="catch-controls"><button class="arrow-btn" id="move-left" aria-label="Рух ліворуч">←</button><span>Ліворуч / праворуч</span><button class="arrow-btn" id="move-right" aria-label="Рух праворуч">→</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="final-screen" class="screen interactive">
+    <div class="final-art">
+      <img id="final-palace" src="images/palace_10.png" alt="Крижаний палац" hidden>
+      <img id="final-hero" src="images/snizhysko_magic.png" alt="Сніжисько">
+      <div class="final-tree" id="final-tree" hidden></div>
+    </div>
+    <h2 id="final-title"></h2>
+    <div class="speech-bubble" id="final-text"></div>
+    <div class="reward-badge"><div class="reward-title" id="reward-title"></div><div class="reward-sub" id="reward-sub"></div></div>
+    <div class="controls-row">
+      <button class="btn-primary" id="next-level"></button>
+      <button class="btn-secondary" id="replay">Зіграти ще раз</button>
+      <button class="btn-secondary" id="final-home">На головну</button>
+      <button class="icon-btn sound" aria-label="Вимкнути звук">🔊</button>
+    </div>
+  </div>
+  <div id="question-overlay" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-label="Математичне завдання">
+      <img id="question-avatar" src="images/snizhysko_surprised.png" alt="">
+      <h2>Сніжинку спіймано!</h2>
+      <div id="question-math"></div>
+      <form id="answer-form" autocomplete="off"><input id="answer-input" type="text" inputmode="numeric" maxlength="4" aria-label="Введи відповідь"><button class="btn-primary" id="check-answer" type="submit">Перевірити</button></form>
+      <p id="question-feedback" aria-live="polite"></p>
+      <div class="controls-row"><button class="icon-btn" id="question-pause" aria-label="Пауза">⏸</button><button class="icon-btn sound" aria-label="Вимкнути звук">🔊</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="pause-overlay" hidden><div class="dialog"><h2>Пауза</h2><p>Сніжисько зачекає на тебе.</p><div class="controls-row"><button class="btn-primary" id="resume">Продовжити</button><button class="btn-secondary" id="pause-home">На головну</button><button class="icon-btn sound" aria-label="Вимкнути звук">🔊</button></div></div></div>
+  <div class="overlay" id="help-overlay" hidden><div class="dialog"><h2>Як грати?</h2><p><b>1. Поверни магію.</b> Обчисли вираз і натисни на правильну сніжинку.</p><p><b>2. Крижаний палац.</b> Спочатку виконай дію в дужках. Кожна правильна відповідь добудує палац.</p><p><b>3. Злови зимове диво.</b> Рухай Сніжиська стрілками, мишею чи пальцем. Спіймай сніжинку, введи відповідь і прикрась ялинку.</p><p>Помилився? Спробуй ще! У кожному рівні — 10 завдань.</p><div class="controls-row"><button class="btn-primary" id="close-help">Зрозуміло!</button></div></div></div>
+  <div class="overlay" id="missing-assets" hidden><div class="dialog"><h2>Перевір папку images</h2><p>Не вдалося завантажити потрібні зображення:</p><div id="asset-list"></div><div class="controls-row"><button class="btn-primary" id="asset-retry">Перевірити знову</button><button class="btn-secondary" id="asset-home">На головну</button></div></div></div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const root=$('game-container');
+const img=name=>'images/'+name+'.png';
+const number=i=>String(i).padStart(2,'0');
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+const shuffle=list=>{const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const choice=a=>a[Math.floor(Math.random()*a.length)];
+const levelTitles=['','Поверни магію','Крижаний палац','Злови зимове диво'];
+const happyText=['Чудово!','Молодець!','Магія повертається!','Оце так!','Так тримати!','Правильно!','Ще одна чарівна сніжинка!','Ти справжній чарівник!','Неймовірно!','У нас усе виходить!'];
+const retryText=['Ой-ой! Спробуй ще!','Подумай трішки!','Ти обов’язково впораєшся!','Спробуй порахувати ще раз!','Не поспішай, я зачекаю!'];
+const introText='Привіт, друже! Я загубив свою зимову магію. Допоможи мені зібрати десять чарівних сніжинок!';
+const finalText='Ура-а-а! Ти повернув мою зимову магію! Дякую тобі, друже! Тепер ми готові до нових пригод!';
+const backgroundFor=l=>l===1?'background':'background_'+number(l);
+const shared=['snowflake','snizhysko_idle','snizhysko_happy','snizhysko_sad','snizhysko_surprised','snizhysko_magic'];
+const stageNames=Array.from({length:10},(_,i)=>'palace_'+number(i+1));
+const ornamentNames=Array.from({length:10},(_,i)=>'ornament_'+number(i+1));
+const allAssets=[...shared,'background','background_02','background_03',...stageNames,'tree',...ornamentNames];
+const cache=new Map();
+function loadAsset(name,force=false){
+  if(!force&&cache.has(name))return cache.get(name);
+  const promise=new Promise(resolve=>{
+    const image=new Image();let done=false;
+    const finish=ok=>{if(done)return;done=true;clearTimeout(timer);resolve({name,ok,image})};
+    const timer=setTimeout(()=>finish(false),8000);
+    image.onload=()=>finish(true);image.onerror=()=>finish(false);image.src=img(name);
+  });cache.set(name,promise);return promise;
+}
+allAssets.forEach(n=>loadAsset(n));
+const required=l=>[...shared,backgroundFor(l),...(l===2?stageNames:l===3?['tree','palace_10',...ornamentNames]:[])];
+
+// Generate ten distinct facts or expressions, not a fixed exercise list.
+function opts(answer,candidates=[]){
+  const pool=[...new Set(candidates.filter(x=>Number.isInteger(x)&&x>0&&x!==answer))];
+  const wrong=shuffle(pool).slice(0,2);
+  const backup=shuffle([...new Set(Array.from({length:8},(_,a)=>Array.from({length:8},(_,b)=>(a+2)*(b+2))).flat())]).filter(x=>x!==answer&&!wrong.includes(x));
+  while(wrong.length<2)wrong.push(backup.shift());
+  return shuffle([answer,...wrong]);
+}
+function makeFacts(count){
+  const pairs=[];for(let a=2;a<=9;a++)for(let b=a;b<=9;b++)pairs.push([a,b]);
+  return shuffle(pairs).slice(0,count).map(([a,b])=>{
+    if(Math.random()<.5)[a,b]=[b,a];const ans=a*b;
+    return {text:a+' × '+b,ans,options:opts(ans,[a*(b-1),a*(b+1),(a-1)*b,(a+1)*b])};
+  });
+}
+function makeBrackets(count){
+  const pool=[];
+  // Canonical key identifies commutative re-ordering of the same expression.
+  for(let m=2;m<=9;m++)for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(const op of ['+','−']){
+    if(op==='+'&&a>b)continue;
+    const v=op==='+'?a+b:a-b;if(v<2||v>9)continue;
+    pool.push({m,a,b,op,v});
+  }
+  // Balance all four requested structural types, as far as a ten-item set permits.
+  const types=shuffle(Array.from({length:4},(_,i)=>i)).concat(shuffle([0,1,2,3]),shuffle([0,1,2,3])).slice(0,count);
+  const used=new Set();
+  return types.map(type=>{
+    const op=type%2===0?'+':'−',left=type>=2;
+    const c=choice(pool.filter(p=>p.op===op&&!used.has(p.m+':'+p.a+op+p.b)));
+    const {m,a,b,v}=c;used.add(m+':'+a+op+b);
+    const displayA=op==='+'&&Math.random()<.5?b:a, displayB=displayA===a?b:a;
+    const par='('+displayA+' '+op+' '+displayB+')',ans=m*v;
+    const seqError=left?(op==='+'?displayA+displayB*m:displayA-displayB*m):(op==='+'?m*displayA+displayB:m*displayA-displayB);
+    return {text:left?par+' × '+m:m+' × '+par,ans,options:opts(ans,[seqError,m*(v-1),m*(v+1),(m-1)*v,(m+1)*v])};
+  });
+}
+function makeProblems(level){return level===1?makeFacts(10):level===2?makeBrackets(10):shuffle([...makeFacts(5),...makeBrackets(5)])}
+
+// One active voice at a time. Muting, errors, or absent files resolve the
+// voice promise; navigation cancels pending work using a session token.
+const audioManager={
+  enabled:true, ctx:null, track:null, tones:new Set(),
+  init(){try{if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;if(C)this.ctx=new C()}if(this.enabled&&this.ctx?.state==='suspended')this.ctx.resume().catch(()=>{})}catch(e){}},
+  render(){document.querySelectorAll('.sound').forEach(b=>{b.textContent=this.enabled?'🔊':'🔇';b.setAttribute('aria-label',this.enabled?'Вимкнути звук':'Увімкнути звук')})},
+  toggle(){this.enabled=!this.enabled;this.render();if(!this.enabled){this.stop();this.stopTones()}else this.init()},
+  playFile(name){
+    this.stop();if(!this.enabled)return Promise.resolve();
+    return new Promise(resolve=>{
+      const a=new Audio('sounds/'+name+'.mp3');a.volume=.8;
+      const t={a,resolve,start:game.clock,deadline:game.clock+15000,settled:false};
+      this.track=t;
+      const finish=()=>{if(this.track===t)this.stop()};
+      a.onloadedmetadata=()=>{if(Number.isFinite(a.duration))t.deadline=game.clock+Math.min(30000,Math.max(4000,a.duration*1000+2500))};
+      a.onended=finish;a.onerror=finish;
+      if(!game.paused)a.play().catch(finish);
+    });
+  },
+  stop(){const t=this.track;if(!t)return;this.track=null;t.a.onended=t.a.onerror=t.a.onloadedmetadata=null;t.a.pause();if(!t.settled){t.settled=true;t.resolve()}},
+  tick(){if(this.track&&game.clock>=this.track.deadline)this.stop()},
+  pause(){this.track?.a.pause();this.stopTones()},
+  resume(){if(this.enabled&&this.track){const t=this.track;t.a.play().catch(()=>{if(this.track===t)this.stop()})}},
+  stopTones(){for(const o of this.tones){try{o.stop()}catch{}}this.tones.clear()},
+  // Same gentle synthesized feedback sounds as in the existing local game.
+  tone(freq,delay=0,duration=.18,vol=.045){
+    if(!this.enabled||!this.ctx||game.paused)return;try{
+      const at=this.ctx.currentTime+delay,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+      o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(vol,at+.018);g.gain.exponentialRampToValueAtTime(.001,at+duration);
+      o.connect(g);g.connect(this.ctx.destination);this.tones.add(o);o.onended=()=>{this.tones.delete(o);o.disconnect();g.disconnect()};o.start(at);o.stop(at+duration+.02);
+    }catch{}
+  },
+  correct(){this.tone(880,0,.16);this.tone(1100,.09,.22);this.tone(1320,.18,.3,.035)},
+  wrong(){this.tone(220,0,.22,.035)},
+  fly(){this.tone(660,0,.35,.028)},
+  win(){this.tone(523,0,.35);this.tone(659,.08,.35);this.tone(783,.16,.4);this.tone(1046,.24,.4)}
+};
+
+// One persistent animation clock; only the active scene receives game updates.
+const snow={
+  c:$('particle-canvas'),ctx:$('particle-canvas').getContext('2d'),p:[],sparks:[],
+  resize(){const w=this.c.clientWidth,h=this.c.clientHeight;if(this.c.width!==w||this.c.height!==h){this.c.width=w;this.c.height=h;this.p=Array.from({length:60},()=>({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*2,v:12+Math.random()*36,dx:Math.random()*12-6}))}},
+  burst(x,y,count=14){for(let i=0;i<count;i++)this.sparks.push({x,y,vx:(Math.random()-.5)*120,vy:-20-Math.random()*85,life:1+Math.random()*.45,r:1+Math.random()*3})},
+  draw(dt){this.resize();const ctx=this.ctx,w=this.c.width,h=this.c.height;if(!w||!h)return;ctx.clearRect(0,0,w,h);ctx.fillStyle='#ffffffb8';for(const p of this.p){p.x+=p.dx*dt;p.y+=p.v*dt;if(p.y>h+4){p.y=-4;p.x=Math.random()*w}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}this.sparks=this.sparks.filter(p=>p.life>0);for(const p of this.sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=95*dt;p.life-=dt;ctx.fillStyle='rgba(255,224,107,'+clamp(p.life,0,1)+')';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}},
+};
+
+// The ornament positions are relative to the displayed image rectangle,
+// not to the entire screen. A separate container is reused in the finale.
+const placements=[[39,36,12],[61,40,12],[25,62,13],[52,24,12],[74,62,13],[43,81,12],[74,79,12],[24,82,14],[50,58,52],[50,7,19]];
+function treeLayout(host,count){
+  host.innerHTML='';
+  const anchor=document.createElement('div');anchor.className='tree-anchor';
+  const base=document.createElement('img');base.src=img('tree');base.className='tree-base';base.alt='Засніжена ялинка';
+  const layer=document.createElement('div');layer.className='tree-placement';anchor.append(base,layer);host.append(anchor);
+  const fit=()=>{
+    const W=anchor.clientWidth,H=anchor.clientHeight;if(!W||!H||!base.naturalWidth)return;
+    const ratio=base.naturalWidth/base.naturalHeight,w=Math.min(W,H*ratio),h=w/ratio;
+    Object.assign(layer.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:(H-h)/2+'px'});
+  };
+  base.onload=fit;
+  function add(i){
+    const [x,y,w]=placements[i];const el=document.createElement('img');el.className='ornament';
+    el.dataset.ornament=String(i+1);el.src=img(ornamentNames[i]);el.alt='';
+    Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'%',zIndex:i===8?'1':i===9?'5':'3'});layer.append(el);return el;
+  }
+  for(let i=0;i<count;i++)add(i);fit();return {host,base,layer,fit,add};
+}
+
+function readProgress(){try{const p=JSON.parse(localStorage.getItem('snizhysko-winter-v3')||'[]');if(!Array.isArray(p))return [];const out=[];for(let i=1;i<=3;i++){if(!p.includes(i))break;out.push(i)}return out}catch{return []}}
+function saveProgress(p){try{localStorage.setItem('snizhysko-winter-v3',JSON.stringify(p))}catch{}}
+const game={
+  level:1,score:0,problems:[],phase:'menu',paused:false,token:0,clock:0,tasks:[],flyers:[],keys:new Set(),catchFlakes:[],fallProgress:0,flakes:[],completed:readProgress(),happy:[],lastRetry:-1,pendingLevel:1,tree:null,finalTree:null,playerX:.5,
+  active(){return !['menu','final','loading','assets'].includes(this.phase)},
+  valid(token){return token===this.token},
+  wait(ms,token=this.token){return new Promise(resolve=>this.tasks.push({token,start:this.clock,duration:ms,resolve}))},
+  animate(ms,fn,token=this.token){return new Promise(resolve=>this.tasks.push({token,start:this.clock,duration:ms,fn,resolve}))},
+  cancel(){
+    this.token++;this.paused=false;root.classList.remove('game-paused');audioManager.stop();audioManager.stopTones();
+    this.tasks.splice(0).forEach(t=>t.resolve(false));this.flyers.forEach(e=>e.remove());this.flyers=[];
+    this.keys.clear();this.flakes=[];this.clearCatch();document.querySelectorAll('.lane').forEach(l=>l.replaceChildren());
+    $('pause-overlay').hidden=true;$('question-overlay').hidden=true;$('missing-assets').hidden=true;$('help-overlay').hidden=true;
+    $('char-speech').classList.remove('visible');$('sparkles-container').replaceChildren();snow.sparks=[];
+    this.tree=null;this.finalTree=null;
+  },
+  unlockMax(){return Math.min(3,this.completed.length+1)},
+  renderMenu(){
+    document.querySelectorAll('[data-start-level]').forEach(b=>{
+      const n=+b.dataset.startLevel;b.disabled=n>this.unlockMax();
+      b.querySelector('small').textContent=this.completed.includes(n)?'✓ Пройдено':b.disabled?'Закрито':'Рівень '+n+' · 10 завдань';
+    });
+    $('begin').textContent=this.completed.length===0?'Розпочати пригоду':this.completed.length===3?'Зіграти знову':'Продовжити пригоду';
+  },
+  menu(){this.cancel();this.phase='menu';$('gameplay-area').style.display='none';$('start-screen').classList.add('active');$('final-screen').classList.remove('active');$('bg-img').src=img('background');this.renderMenu()},
+  async start(level,force=false){
+    if(level>this.unlockMax())return;
+    audioManager.init();this.cancel();const token=this.token;this.phase='loading';this.pendingLevel=level;this.level=level;
+    $('begin').disabled=true;document.querySelectorAll('[data-start-level]').forEach(b=>b.disabled=true);
+    const result=await Promise.all(required(level).map(n=>loadAsset(n,force)));
+    if(!this.valid(token))return;
+    $('begin').disabled=false;this.renderMenu();
+    const missing=result.filter(r=>!r.ok);
+    if(missing.length){this.phase='assets';$('asset-list').textContent=missing.map(r=>img(r.name)).join('\n');$('missing-assets').hidden=false;return}
+    this.score=0;this.problems=makeProblems(level);this.happy=shuffle(Array.from({length:10},(_,i)=>i));this.lastRetry=-1;
+    $('start-screen').classList.remove('active');$('final-screen').classList.remove('active');$('gameplay-area').style.display='block';$('gameplay-area').dataset.level=level;
+    $('bg-img').src=img(backgroundFor(level));$('level-label').textContent=level+' / 3 · '+levelTitles[level];
+    $('choice-zone').hidden=level===3;$('left-zone').hidden=level===3;$('palace-zone').hidden=level!==2;$('palace-stage').hidden=true;$('catch-layout').hidden=level!==3;
+    this.setChar('idle');this.hideSpeech();this.renderScore();$('math-problem').textContent='';this.phase='intro';
+    if(level===3){this.tree=treeLayout($('play-tree'),0);this.playerX=.5;this.movePlayer(0);this.tree.fit()}
+    if(level===1){
+      this.setChar('sad');this.speech(introText);
+      await Promise.all([audioManager.playFile('intro'),this.wait(650,token)]);
+      if(!this.valid(token))return;
+    }else if(level===2){
+      this.speech('Спочатку виконай дію в дужках. Відбудуймо палац!');
+      await this.wait(900,token);if(!this.valid(token))return;
+    }
+    if(!this.valid(token))return;
+    this.setChar('idle');this.hideSpeech();if(level===3)this.beginCatch(true);else this.nextChoice();
+  },
+  renderScore(){
+    $('magiometer').replaceChildren();for(let i=0;i<10;i++){const el=document.createElement('img');el.src=img('snowflake');el.alt='';el.className='magio-flake'+(i<this.score?' active':'');el.id='magio-'+i;$('magiometer').append(el)}
+    this.updateScore();
+  },
+  updateScore(){
+    $('score-counter').textContent=(this.level===1?'Зібрано магії: ':'Побудовано палац: ')+this.score+' із 10';
+    $('tree-counter').textContent='Зібрано прикрас: '+this.score+' із 10';
+    for(let i=0;i<10;i++)$('magio-'+i)?.classList.toggle('active',i<this.score);
+    $('magic-aura').style.opacity=this.score/10;
+    const spark=$('sparkles-container');spark.replaceChildren();
+    for(let i=0;i<Math.floor(this.score/2);i++){const el=document.createElement('i');el.className='sparkle';el.style.left=(22+Math.random()*56)+'%';el.style.bottom=(15+Math.random()*62)+'%';el.style.animationDelay=(Math.random()*2)+'s';spark.append(el)}
+  },
+  setChar(state){const path=img('snizhysko_'+state);for(const id of ['snizhysko-img','catch-character','question-avatar']){const el=$(id);el.src=path;el.classList.remove('bounce');if(state==='happy'){void el.offsetWidth;el.classList.add('bounce')}}},
+  speech(text){$('char-speech').textContent=text;$('char-speech').classList.add('visible');if(this.level===3){$('question-feedback').textContent=text;$('catch-message').textContent=text}},
+  hideSpeech(){$('char-speech').classList.remove('visible');$('question-feedback').textContent='';$('catch-message').textContent='Рухай Сніжиська та лови чарівні сніжинки!'},
+  happyVoice(){const i=this.happy.pop();this.speech(happyText[i]);return audioManager.playFile('happy_'+number(i+1))},
+  retryVoice(){const i=choice([0,1,2,3,4].filter(x=>x!==this.lastRetry));this.lastRetry=i;this.speech(retryText[i]);return audioManager.playFile('retry_'+number(i+1))},
+  nextChoice(){
+    if(this.score>=10){this.finish();return}
+    this.phase='choice';this.setChar('idle');this.hideSpeech();const p=this.problems[this.score];$('math-problem').textContent=p.text+' = ?';this.fallProgress=0;this.flakes=[];
+    p.options.forEach((v,i)=>{
+      const lane=$('lane-'+i);lane.replaceChildren();const el=document.createElement('button');el.type='button';el.className='falling-snowflake';el.style.top='0px';el.dataset.value=v;el.setAttribute('aria-label',String(v));
+      const pic=document.createElement('img');pic.src=img('snowflake');pic.alt='';const label=document.createElement('span');label.textContent=v;el.append(pic,label);lane.append(el);
+      el.addEventListener('click',()=>this.answerChoice(v,el));this.flakes.push({el,lane});
+    });
+  },
+  fall(dt){
+    this.fallProgress+=dt/(this.level===1?9000:12000);
+    if(this.fallProgress>=1)this.fallProgress%=1;
+    for(const f of this.flakes){const max=Math.max(0,f.lane.clientHeight-f.el.offsetHeight);f.el.style.top=(max*this.fallProgress)+'px'}
+  },
+  async answerChoice(v,el){
+    if(this.phase!=='choice'||this.paused)return;const token=this.token;this.phase='reaction';
+    for(const f of this.flakes)f.el.disabled=true;
+    if(v!==this.problems[this.score].ans){
+      el.classList.add('shake');this.setChar('surprised');audioManager.wrong();
+      await Promise.all([this.retryVoice(),this.wait(650,token)]);
+      if(!this.valid(token))return;el.classList.remove('shake');this.setChar('idle');this.hideSpeech();
+      for(const f of this.flakes)f.el.disabled=false;this.phase='choice';return;
+    }
+    el.classList.add('glow');for(const f of this.flakes)if(f.el!==el)f.el.style.opacity='0';
+    this.setChar('happy');audioManager.correct();const voice=this.happyVoice();
+    const target=this.level===1?$('magio-'+this.score):$('palace-zone');
+    await this.wait(200,token);if(!this.valid(token))return;
+    const start=el.getBoundingClientRect(),end=target.getBoundingClientRect();
+    el.style.opacity='0';const flying=this.fly('snowflake',start,end,750,token,this.level===2);
+    await flying;if(!this.valid(token))return;
+    if(this.level===2){
+      const palace=$('palace-stage');palace.src=img(stageNames[this.score]);palace.hidden=false;palace.classList.remove('appear');void palace.offsetWidth;palace.classList.add('appear');
+    }
+    this.score++;this.updateScore();this.burstAt(target);await voice;if(!this.valid(token))return;
+    // Pausing can settle an audio promise; wait on the logical clock before changing scenes.
+    await this.wait(160,token);if(!this.valid(token))return;
+    this.nextChoice();
+  },
+  burstAt(target){const r=target.getBoundingClientRect(),g=root.getBoundingClientRect();snow.burst(r.left+r.width*.5-g.left,r.top+r.height*.6-g.top,18)},
+  fly(asset,start,end,duration,token,palace=false){
+    const g=root.getBoundingClientRect(),size=Math.max(10,start.width),endSize=palace?Math.min(end.width*.15,size*.5):Math.max(8,Math.min(end.width,end.height));
+    const sx=start.left+start.width/2-g.left,sy=start.top+start.height/2-g.top,ex=end.left+end.width/2-g.left,ey=end.top+end.height*(palace ? .8 : .5)-g.top;
+    const el=document.createElement('img');el.src=img(asset);el.className='fly-art';root.append(el);this.flyers.push(el);audioManager.fly();
+    return this.animate(duration,p=>{const easing=p*p*(3-2*p),s=size+(endSize-size)*easing,x=sx+(ex-sx)*easing,y=sy+(ey-sy)*easing-Math.sin(Math.PI*p)*g.height*.10;Object.assign(el.style,{width:s+'px',height:s+'px',left:x-s/2+'px',top:y-s/2+'px'})},token).then(()=>{el.remove();this.flyers=this.flyers.filter(x=>x!==el)});
+  },
+  clearCatch(){for(const f of this.catchFlakes)f.el.remove();this.catchFlakes=[]},
+  beginCatch(reset=false){
+    if(this.score>=10){this.finish();return}
+    this.phase='catch';this.setChar('idle');this.hideSpeech();this.keys.clear();if(reset){this.clearCatch();this.spawnIn=0}else this.spawnIn=Math.min(this.spawnIn||400,400);
+  },
+  addCatch(){
+    const f=$('catch-field'),el=document.createElement('img');el.className='catch-flake';el.src=img('snowflake');el.alt='';f.append(el);
+    // Three lanes, one at a time or overlapping with an earlier flake.
+    const lane=choice([.17,.5,.83]);const obj={el,x:lane,p:0,speed:1/(5200+Math.random()*1400)};
+    this.catchFlakes.push(obj);this.placeCatch(obj);
+  },
+  placeCatch(o){const field=$('catch-field');o.el.style.left=(o.x*field.clientWidth-o.el.offsetWidth/2)+'px';o.el.style.top=(o.p*field.clientHeight-o.el.offsetHeight)+'px'},
+  movePlayer(delta,absolute=null){
+    const field=$('catch-field'),el=$('catch-character'),W=field.clientWidth;if(!W)return;
+    const half=el.offsetWidth/(2*W);this.playerX=clamp(absolute===null?this.playerX+delta:absolute,half,1-half);el.style.left=(this.playerX*W-el.offsetWidth/2)+'px';
+  },
+  catchTick(dt){
+    const dir=(this.keys.has('right')?1:0)-(this.keys.has('left')?1:0);this.movePlayer(dir*dt/1300);
+    this.spawnIn-=dt;if(this.spawnIn<=0&&this.catchFlakes.length<3){this.addCatch();this.spawnIn=1900}
+    const hero=$('catch-character').getBoundingClientRect();
+    for(const f of [...this.catchFlakes]){
+      f.p+=dt*f.speed;this.placeCatch(f);const r=f.el.getBoundingClientRect();
+      // Catch in the upper body (allow a generous child-friendly horizontal hitbox).
+      const mid=r.left+r.width/2,cy=r.top+r.height*.55;
+      if(mid>hero.left+hero.width*.10&&mid<hero.right-hero.width*.10&&cy>=hero.top+hero.height*.13&&cy<=hero.bottom-hero.height*.08){this.caught(f);return}
+      if(f.p>1.16){f.el.remove();this.catchFlakes=this.catchFlakes.filter(x=>x!==f)}
+    }
+  },
+  caught(f){
+    if(this.phase!=='catch')return;this.phase='question';f.el.remove();this.catchFlakes=this.catchFlakes.filter(x=>x!==f);this.keys.clear();this.setChar('surprised');
+    $('question-overlay').hidden=false;$('question-math').textContent=this.problems[this.score].text+' = ?';$('question-feedback').textContent='';$('answer-input').value='';$('answer-input').disabled=false;$('check-answer').disabled=false;
+    $('answer-input').focus({preventScroll:true});
+  },
+  async submitAnswer(){
+    if(this.phase!=='question'||this.paused)return;
+    const value=$('answer-input').value.trim();if(!/^\d+$/.test(value)){$('question-feedback').textContent='Введи число.';$('answer-input').focus();return}
+    const token=this.token;this.phase='question-reaction';$('check-answer').disabled=true;$('answer-input').disabled=true;
+    if(Number(value)!==this.problems[this.score].ans){
+      this.setChar('surprised');audioManager.wrong();await Promise.all([this.retryVoice(),this.wait(650,token)]);
+      if(!this.valid(token))return;await this.wait(50,token);if(!this.valid(token))return;
+      this.phase='question';$('check-answer').disabled=false;$('answer-input').disabled=false;$('answer-input').focus();$('answer-input').select();return;
+    }
+    this.setChar('happy');audioManager.correct();const voice=this.happyVoice();
+    await this.wait(520,token);if(!this.valid(token))return;
+    const from=$('question-avatar').getBoundingClientRect();$('question-overlay').hidden=true;
+    this.tree.fit();
+    // Reserve a fixed ornament position, animate a copy, then reveal the actual ornament.
+    const ornament=this.tree.add(this.score);ornament.style.visibility='hidden';
+    if(!ornament.complete)await Promise.race([new Promise(r=>{ornament.onload=r;ornament.onerror=r}),this.wait(500,token)]);
+    if(!this.valid(token))return;
+    this.tree.fit();const to=ornament.getBoundingClientRect();
+    await this.fly(ornamentNames[this.score],from,to,750,token);if(!this.valid(token))return;
+    ornament.style.visibility='visible';this.score++;this.updateScore();this.burstAt(ornament);await voice;if(!this.valid(token))return;await this.wait(120,token);if(!this.valid(token))return;
+    this.beginCatch();
+  },
+  finish(){
+    const level=this.level;this.phase='final';this.keys.clear();this.clearCatch();this.flakes=[];document.querySelectorAll('.lane').forEach(l=>l.replaceChildren());
+    if(!this.completed.includes(level)){this.completed=[...this.completed,level].sort();saveProgress(this.completed)}
+    $('question-overlay').hidden=true;$('gameplay-area').style.display='none';$('final-screen').classList.add('active');this.renderMenu();
+    $('final-palace').hidden=level===1;$('final-tree').hidden=level!==3;
+    $('final-hero').src=img(level===2?'snizhysko_happy':'snizhysko_magic');
+    const title=['','МАГІЮ ПОВЕРНУТО!','КРИЖАНИЙ ПАЛАЦ ВІДБУДОВАНО!','ЗИМОВЕ ДИВО ВІДНОВЛЕНО!'];
+    const texts=['',finalText,'Чудова робота! Крижаний палац знову сяє! Попереду остання зимова пригода!', finalText];
+    $('final-title').textContent=title[level];$('final-text').textContent=texts[level];
+    $('reward-title').textContent=['','Магістр зимової магії','Будівничий крижаного палацу','Майстер зимової магії'][level];
+    $('reward-sub').textContent=['','Зібрано 10 із 10 чарівних сніжинок','Відбудовано 10 із 10 етапів палацу','3 із 3 рівнів · 30 із 30 завдань · 10 сніжинок · 10 етапів · 10 прикрас'][level];
+    $('replay').textContent=level===3?'Повторити рівень':'Зіграти ще раз';$('next-level').hidden=false;$('next-level').textContent=level===1?'Далі — Крижаний палац':level===2?'Далі — Злови зимове диво':'Розпочати спочатку';
+    if(level===3)this.finalTree=treeLayout($('final-tree'),10);else $('final-tree').replaceChildren();
+    audioManager.win();audioManager.playFile(level===2?'palace_final':'final');
+    snow.burst(root.clientWidth*.5,root.clientHeight*.3,42);
+  },
+  togglePause(){
+    if(this.paused){this.paused=false;root.classList.remove('game-paused');$('pause-overlay').hidden=true;audioManager.resume();if(this.phase==='question')$('answer-input').focus();return}
+    if(!this.active())return;this.paused=true;this.keys.clear();root.classList.add('game-paused');$('pause-overlay').hidden=false;audioManager.pause();
+  },
+  frame(dt){
+    if(this.paused)return;this.clock+=dt;audioManager.tick();snow.draw(dt/1000);
+    const tasks=[...this.tasks];
+    for(const t of tasks){if(!this.tasks.includes(t))continue;if(t.token!==this.token){this.tasks=this.tasks.filter(x=>x!==t);t.resolve(false);continue}const p=clamp((this.clock-t.start)/t.duration,0,1);if(t.fn)t.fn(p);if(p>=1){this.tasks=this.tasks.filter(x=>x!==t);t.resolve(true)}}
+    if(this.phase==='choice')this.fall(dt);else if(this.phase==='catch')this.catchTick(dt);
+    if(Math.random()<dt/260&&this.phase==='final')snow.burst(root.clientWidth*(.25+Math.random()*.5),root.clientHeight*(.15+Math.random()*.3),2);
+  }
+};
+
+document.querySelectorAll('[data-start-level]').forEach(b=>b.addEventListener('click',()=>game.start(+b.dataset.startLevel)));
+document.querySelectorAll('.sound').forEach(b=>b.addEventListener('click',()=>audioManager.toggle()));
+$('begin').onclick=()=>game.start(game.completed.length===3?1:game.unlockMax());
+$('help').onclick=()=>$('help-overlay').hidden=false;$('close-help').onclick=()=>$('help-overlay').hidden=true;
+$('pause').onclick=$('resume').onclick=$('question-pause').onclick=()=>game.togglePause();
+$('home').onclick=$('pause-home').onclick=$('final-home').onclick=$('asset-home').onclick=()=>game.menu();
+$('asset-retry').onclick=()=>game.start(game.pendingLevel,true);
+$('replay').onclick=()=>game.start(game.level);
+$('next-level').onclick=()=>game.start(game.level===3?1:game.level+1);
+$('answer-form').addEventListener('submit',e=>{e.preventDefault();game.submitAnswer()});
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&game.active()){e.preventDefault();game.togglePause();return}
+  if(game.phase!=='catch'||game.paused)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();game.keys.add(e.key==='ArrowLeft'?'left':'right')}
+});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')game.keys.delete('left');if(e.key==='ArrowRight')game.keys.delete('right')});
+window.addEventListener('blur',()=>game.keys.clear());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.active()&&!game.paused)game.togglePause()});
+const field=$('catch-field');
+function point(e){if(game.phase!=='catch'||game.paused)return;const r=field.getBoundingClientRect();game.movePlayer(0,(e.clientX-r.left)/r.width)}
+field.addEventListener('pointerdown',e=>{point(e);try{field.setPointerCapture(e.pointerId)}catch{}});
+field.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||field.hasPointerCapture(e.pointerId))point(e)});
+for(const [id,dir] of [['move-left','left'],['move-right','right']]){
+  const b=$(id);b.addEventListener('pointerdown',e=>{if(game.phase!=='catch'||game.paused)return;e.preventDefault();b.setPointerCapture(e.pointerId);game.keys.add(dir);game.movePlayer(dir==='left'?-.045:.045)});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>game.keys.delete(dir));
+  b.addEventListener('click',e=>{if(e.detail===0&&game.phase==='catch'&&!game.paused)game.movePlayer(dir==='left'?-.11:.11)});
+}
+window.addEventListener('resize',()=>{game.tree?.fit();game.finalTree?.fit();game.movePlayer(0)});
+const ro=new ResizeObserver(()=>{game.tree?.fit();game.finalTree?.fit()});ro.observe(root);
+game.renderMenu();audioManager.render();
+let last=performance.now();
+function frame(now){const dt=clamp(now-last,0,80);last=now;game.frame(dt);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
